@@ -140,6 +140,7 @@ main{flex:1;min-height:0;position:relative}
 .painel .caixa{background:var(--papel);border:4px solid var(--tinta);border-radius:24px;padding:18px 20px;max-width:440px;width:100%;box-sizing:border-box;max-height:90%;overflow-y:auto;user-select:text;-webkit-user-select:text}
 .painel h2{margin:0 0 8px;font-size:1.4rem}
 .painel .sec{margin:16px 0 6px;font-size:1.1rem}
+.diag-som{white-space:pre-wrap;font:600 .85rem/1.45 ui-monospace,monospace;background:#fff;border:2px solid var(--tinta);border-radius:12px;padding:8px 10px;margin:10px 0 0}
 .lista-pais{display:flex;flex-direction:column;gap:6px}
 .lista-pais .item-p{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid var(--tinta);border-radius:12px;padding:4px 8px;font-weight:700}
 .lista-pais .item-p span{flex:1;min-width:0}
@@ -643,7 +644,9 @@ canvas#confete{position:fixed;inset:0;pointer-events:none;z-index:30}
     </ul>
     <div class="linha-b">
       <button class="bloco acao" id="btnSom">🔊 Som ligado</button>
+      <button class="bloco acao" id="btnTesteSom" type="button">🔈 Testar som</button>
     </div>
+    <pre class="diag-som" id="diagSom" hidden></pre>
     <h3 class="sec">🗣️ Vozes</h3>
     <p class="vazio" id="dicaVoz"></p>
     <div id="escolhaVozes" class="lista-pais"></div>
@@ -773,27 +776,48 @@ function tom(freqs,dur=.12,tipo='triangle'){
     });
   }catch(e){}
 }
-// iPhone/iPad: o Safari só libera áudio ligado DENTRO de um toque, e o modo silencioso corta o som
-// de páginas. No primeiro toque (e a cada toque, se o iOS tiver suspendido) o áudio é destravado:
-// sessão de "reprodução" (toca mesmo no silencioso, iOS 16.4+), AudioContext retomado com um buffer
-// mudo e uma fala vazia para liberar a voz. Sem isso os efeitos e a voz ficavam mudos no celular.
-let audioLiberado=false;
+// iPhone/iPad: o Safari só libera áudio ligado dentro de um GESTO que ele aceita — o fim do toque
+// (touchend), o clique ou uma tecla. O começo do toque (pointerdown/touchstart) NÃO vale: destravar
+// ali e marcar como feito deixava tudo mudo (foi o bug de 26/dez/2026). Por isso: só nesses três
+// eventos, e cada parte só conta como destravada quando o iOS confirma (AudioContext "running";
+// a voz, depois de uma fala dita num gesto válido). A sessão "playback" faz tocar no silencioso (iOS 16.4+).
+let ctxDestravado=false,falaDestravada=false;
 function liberarAudio(){
   try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}
   try{
     ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
-    if(ctx.state!=='running')ctx.resume();
-    if(!audioLiberado){const b=ctx.createBuffer(1,1,22050),f=ctx.createBufferSource();f.buffer=b;f.connect(ctx.destination);f.start(0)}
+    if(ctx.state!=='running'){const r=ctx.resume();if(r&&r.then)r.then(()=>{ctxDestravado=ctx.state==='running'}).catch(()=>{})}
+    else ctxDestravado=true;
+    if(!ctxDestravado){const b=ctx.createBuffer(1,1,22050),f=ctx.createBufferSource();f.buffer=b;f.connect(ctx.destination);f.start(0)}
   }catch(e){}
   try{
     if('speechSynthesis' in window){
       if(speechSynthesis.paused)speechSynthesis.resume();
-      if(!audioLiberado&&!falando){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}
+      if(!falaDestravada&&!falando){
+        const u=new SpeechSynthesisUtterance('.');u.volume=0.01;u.rate=2;
+        u.onstart=()=>{falaDestravada=true};
+        speechSynthesis.speak(u);
+      }
     }
   }catch(e){}
-  audioLiberado=true;
 }
-['pointerdown','touchend','keydown'].forEach(ev=>addEventListener(ev,liberarAudio,{capture:true,passive:true}));
+['touchend','click','keydown'].forEach(ev=>addEventListener(ev,liberarAudio,{capture:true,passive:true}));
+// Teste de som (Área dos pais): toca um bipe e uma fala e mostra o que o aparelho está fazendo,
+// pra diagnosticar sem precisar do aparelho na mão.
+function diagnosticoSom(){
+  const v=(()=>{try{return speechSynthesis.getVoices()||[]}catch(e){return []}})();
+  const pt=v.filter(x=>(x.lang||'').toLowerCase().startsWith('pt')).length;
+  const ua=navigator.userAgent||'';
+  const app=/standalone/.test(String(window.navigator.standalone))||matchMedia('(display-mode: standalone)').matches;
+  return [
+    `Som do jogo: ${S.som?'ligado':'DESLIGADO'}`,
+    `Voz do navegador: ${'speechSynthesis' in window?'existe':'NÃO EXISTE'} · vozes ${v.length} (pt: ${pt})`,
+    `Voz destravada: ${falaDestravada?'sim':'ainda não'} · falando agora: ${(()=>{try{return speechSynthesis.speaking?'sim':'não'}catch(e){return '?'}})()}`,
+    `Efeitos: ${ctx?ctx.state:'não criados'} · sessão de áudio: ${navigator.audioSession?navigator.audioSession.type:'não suportada (iOS antigo?)'}`,
+    `Aberto como: ${app?'app na tela inicial':/CriOS|FxiOS|EdgiOS/.test(ua)?'outro navegador no iPhone':/Safari/.test(ua)?'Safari':'outro'}`,
+    `Aparelho: ${(ua.match(/\(([^)]+)\)/)||[])[1]||ua.slice(0,60)}`
+  ].join('\n');
+}
 const somAcerto=()=>tom([523,659,784,1047],.1);
 const somErro=()=>tom([247,220],.16,'sine');
 const somMoeda=()=>tom([1319,1760],.07,'square');
@@ -2658,6 +2682,11 @@ function abrirPainel(){desenharVozes();$('#campoNome').value=S.nome;textoSom();c
 $('#fecharPainel').onclick=()=>{$('#painel').hidden=true};
 $('#painel').addEventListener('click',e=>{if(e.target.id==='painel')$('#painel').hidden=true});
 $('#campoNome').addEventListener('input',e=>{S.nome=e.target.value.trim();salvar();mostrarNome()});
+$('#btnTesteSom').onclick=()=>{
+  liberarAudio();tom([660,880],.12);falar('Teste de som. Se você está ouvindo, está tudo certo!','pt');
+  const box=$('#diagSom');box.hidden=false;box.textContent=diagnosticoSom();
+  setTimeout(()=>{box.textContent=diagnosticoSom()},1500);
+};
 $('#btnSom').onclick=()=>{S.som=!S.som;if(!S.som)calarJa();salvar();textoSom()};
 $('#btnZerar').onclick=()=>{
   if(!confirmaZerar){confirmaZerar=true;$('#btnZerar').textContent='Toque de novo para confirmar';return}
