@@ -241,7 +241,7 @@ main{flex:1;min-height:0;position:relative}
 .album-info{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center;background:var(--papel);border:4px solid var(--tinta);border-radius:24px;box-shadow:0 6px 0 var(--tinta);padding:10px 18px;width:100%;max-width:620px;box-sizing:border-box}
 .album-info .regra{font-size:1.1rem;font-weight:700;margin:6px 0 0}
 
-/* pokébolas, equipe, arena */
+/* cápsulas, equipe, arena */
 .balanca{animation:balanca .5s 3}
 @keyframes balanca{25%{transform:rotate(-22deg)}75%{transform:rotate(22deg)}}
 .bolas-op{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
@@ -485,7 +485,7 @@ canvas#confete{position:fixed;inset:0;pointer-events:none;z-index:30}
       <div class="sonho" id="sonho"></div>
       <div class="premios-reais" id="premiosReais"></div>
       <div class="loja-bolas">
-        <h3>🔴 Loja de Pokébolas</h3>
+        <h3>💊 Loja de Cápsulas</h3>
         <p class="regra">Pagas com as moedas da carteira. A mais cara pega quase sempre.</p>
         <div class="prateleira" id="lojaBolas"></div>
       </div>
@@ -640,7 +640,7 @@ canvas#confete{position:fixed;inset:0;pointer-events:none;z-index:30}
     <ul>
       <li><b>Aventura</b>: 8 fases. Cada monstrinho cai com 3 acertos (letra, leitura, contagem). O chefão da fase 8 só é capturado escrevendo o nome. Mundo 1 usa só vogais; do Mundo 2 em diante, todas as letras e contagem até 10.</li>
       <li><b>Rotina do dia</b>: escovar os dentes, comer tudo, arrumar a cama, guardar os brinquedos, tomar banho e ler uma historinha. Vale 1 moeda cada, uma vez por dia, e +2 quando faz tudo. Quem confirma é ele mesmo, então vale fazer junto com ele.</li>
-      <li><b>Pokébolas, Equipe e Arena</b>: vencer um monstrinho dá 2 moedas; para capturar, ele joga uma bola (Pokébola 3 moedas/60% · Grande 6/80% · Ultra 10/95%, compradas na loja do Banco). Cada igual capturado sobe 1 nível; com 10 iguais o monstrinho evolui. Na Arena, acerto = ataque dele (mais nível, golpe mais forte e mais corações), erro = ataque do adversário. Ganhou: moedas e insígnia. Perdeu: −2 moedas e 1 cópia do monstrinho que lutou (a Equipe Rocket rouba uma). O Pikachu nunca é perdido.</li>
+      <li><b>Cápsulas, Equipe e Arena</b>: vencer um monstrinho dá 2 moedas; para capturar, ele joga uma cápsula (Verde 3 moedas/60% · Azul 6/80% · Estrela 10/95%, compradas na loja do Banco). Cada igual capturado sobe 1 nível; com 10 iguais o monstrinho evolui. Na Arena, acerto = ataque dele (mais nível, golpe mais forte e mais corações), erro = ataque do adversário. Ganhou: moedas e insígnia. Perdeu: −2 moedas e 1 cópia do monstrinho que lutou (a Trupe Trambique rouba uma). O Zapito nunca é perdido.</li>
       <li><b>Prêmios reais</b>: cadastre acima (emoji, nome e preço em moedas). Ele só troca com o dinheiro do <b>cofrinho</b>; as moedas saem na hora e o pedido aparece em "Pedidos de prêmio" até vocês marcarem <b>Entregue</b> ou <b>Devolver moedas</b>. Esta área abre com uma conta de multiplicação, para ele não mexer.</li>
       <li><b>Meu sonho</b> (no Cofrinho): ele escolhe um monstrinho lendário de 25, 40 ou 60 moedas, que só se compra com o cofrinho. A barra mostra quanto falta, e a voz explica que esperando o cofrinho cresce.</li>
       <li><b>Minha Cidade</b>: ele constrói em 24 terrenos com as moedas da carteira. Loja (+1 por dia) e banco (+2 por dia) ensinam que comprar algo que rende é diferente de gastar. As 12 missões em sequência misturam construir, guardar e perguntas de inglês e espanhol. A arena leva para a Aventura; a escola, para Ler palavras.</li>
@@ -784,6 +784,27 @@ function tom(freqs,dur=.12,tipo='triangle'){
     });
   }catch(e){}
 }
+// iPhone/iPad: o Safari só libera áudio ligado DENTRO de um toque, e o modo silencioso corta o som
+// de páginas. No primeiro toque (e a cada toque, se o iOS tiver suspendido) o áudio é destravado:
+// sessão de "reprodução" (toca mesmo no silencioso, iOS 16.4+), AudioContext retomado com um buffer
+// mudo e uma fala vazia para liberar a voz. Sem isso os efeitos e a voz ficavam mudos no celular.
+let audioLiberado=false;
+function liberarAudio(){
+  try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}
+  try{
+    ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
+    if(ctx.state!=='running')ctx.resume();
+    if(!audioLiberado){const b=ctx.createBuffer(1,1,22050),f=ctx.createBufferSource();f.buffer=b;f.connect(ctx.destination);f.start(0)}
+  }catch(e){}
+  try{
+    if('speechSynthesis' in window){
+      if(speechSynthesis.paused)speechSynthesis.resume();
+      if(!audioLiberado&&!falando){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}
+    }
+  }catch(e){}
+  audioLiberado=true;
+}
+['pointerdown','touchend','keydown'].forEach(ev=>addEventListener(ev,liberarAudio,{capture:true,passive:true}));
 const somAcerto=()=>tom([523,659,784,1047],.1);
 const somErro=()=>tom([247,220],.16,'sine');
 const somMoeda=()=>tom([1319,1760],.07,'square');
@@ -1355,10 +1376,9 @@ const SPRITES={"brasito":{"pal":{"k":"#2a1f2d","w":"#ffffff","a":"#e8483c","b":"
 "px":["....n.....y.....","...n.n...yy.....","....n...yy......","........y.......","..kkkkkkkkkk....",".kaaaaaaaaaak.kk","kaaaaaaaaaaaakbk","kawwaaaaaaaaakbk","kawkaaaaaaaaakk.","kaaaaaaaaaaaak..","kakkkkaaaaaaak..","kddddddddddddk..",".kddddddddddk...","..kkkkkkkkkk....","................","................"]},
 "dourado":{"pal":{"k":"#2a1f2d","w":"#ffffff","a":"#ffc61a","b":"#c88c00","c":"#ff9a1f","y":"#fff7c2","d":"#fff3b0"},
 "px":["................","..kk........kk..","..kyk......kyk..","...kkkkkkkkkk...","..kaaaaaaaaaak..","..kaawwaawwaak..","..kaawkaawkaak..","..kaaaaaaaaaak..","..kaaakkkkaaak..","...kaaaaaaaak...",".kbkkddddddkkbk.","kbbbkddddddkbbbk","..kkaddddddakk..","...kaddddddak.cc","...kaakkkkaakcyc","...kkk....kkk.c."]}};
-SPRITES.pikachu={"pal":{"k":"#2a1f2d","w":"#ffffff","y":"#ffd83a","o":"#e0a800","r":"#ff4a3d","b":"#8a5a2a"},"px":[".kk.............",".kkk........kk..","..kyk......kkk..","..kyyk....kyk...","...kyykkkkyyk.kk","...kyyyyyyyyk.ky","..kyykwyykwyykyk","..kyykkyykkyykyk","..krryyyyyyrrkk.","..krryykkyyrrkyk","...kyyyyyyyykyyk","..kykyyyyyykykkk","..kyyyyyyyyyykbk","..kyyyyyyyyyykk.","...kyykkkkyyk...","...kkk....kkk..."]};
-// Parceiro do treinador. Pikachu é personagem da Nintendo: ok para uso privado da família;
-// se o jogo um dia for distribuído/vendido, trocar aqui por um parceiro próprio (sprite + nome + golpe).
-const PARCEIRO={key:'pikachu',nome:'Pikachu',grito:'Pika pika!',golpe:'choque do trovão',projetil:'⚡'};
+SPRITES.zapito={"pal":{"k":"#2a1f2d","w":"#ffffff","a":"#5ab8ff","b":"#2f7fd0","d":"#f4fbff","y":"#ffd23a","p":"#ff9ab0"},"px":[".......kyk......","......kyyyk.....",".......kyk......","..kkk...k...kkk.",".kbbbk.kkk.kbbbk",".kbakkkaaakkkabk","..kaaaaaaaaaaak.",".kaawwaaaaawwaak",".kaawkaaaaakwaak",".kappaaakaaappak",".kaaaaakkkaaaaak","..kaadddddddaak.",".kbkdddddddddkbk","..kaadddddddaak.","...kaak...kaak..","...kkkk...kkkk.."]};
+// Parceiro do treinador: personagem original do jogo (sprite próprio em SPRITES.zapito).
+const PARCEIRO={key:'zapito',nome:'Zapito',grito:'Zip zap!',golpe:'raio azul',projetil:'⚡'};
 // Nomes do elenco nos 3 idiomas, montados com palavras reais pra ele aprender junto
 // (fire → Firo, fuego → Fueguito), + o bicho nos 3 idiomas.
 const NOMES={
@@ -1428,7 +1448,7 @@ function abrirMapa(){
   repetir=()=>falar('Toque na fase que está brilhando!','pt');
   if(!S.introVista){
     S.introVista=true;salvar();
-    aparecer('🦉',`Oi, ${S.nome||'herói'}! Eu sou a Coruja. Os monstrinhos fugiram pela cidade! Acerte os desafios e o Pikachu ataca. Vamos capturar todos eles!`);
+    aparecer('🦉',`Oi, ${S.nome||'herói'}! Eu sou a Coruja. Os monstrinhos fugiram pela cidade! Acerte os desafios e o Zapito ataca. Vamos capturar todos eles!`);
   }else repetir();
 }
 let lutaIdx=0;
@@ -1508,15 +1528,15 @@ function iniciarBatalha(){
   function venceuSelvagem(){
     if(!lutaSelvagem&&lutaIdx===S.fase)S.fase++;
     ganhar(2);salvar();
-    falar(`Você venceu! Ganhou 2 moedas. Agora jogue uma bola para capturar!`,'pt',true);
+    falar(`Você venceu! Ganhou 2 moedas. Agora jogue uma cápsula para capturar!`,'pt',true);
     escolherBola();
   }
   function escolherBola(){
     const tem=BOLAS.some(b=>(S.bolas[b.id]||0)>0);
     $('#desafioB').innerHTML=tem
-      ?'<p class="balao">Escolha a bola:</p><div class="bolas-op">'+BOLAS.map(b=>`<button class="bloco bola-op" data-bola="${b.id}" ${(S.bolas[b.id]||0)>0?'':'disabled'}>${bolaImg(b.id)}${b.nome}<small>${'★'.repeat(b.estrelas)} · você tem ${S.bolas[b.id]||0}</small></button>`).join('')+'</div>'
-      :'<p class="balao">Você não tem bolas! Compre na loja do Banco para capturar.</p>';
-    if(!tem){falar('Você não tem bolas! Compre na loja do Banco.','pt',true);$('#continuar').hidden=false;return}
+      ?'<p class="balao">Escolha a cápsula:</p><div class="bolas-op">'+BOLAS.map(b=>`<button class="bloco bola-op" data-bola="${b.id}" ${(S.bolas[b.id]||0)>0?'':'disabled'}>${bolaImg(b.id)}${b.nome}<small>${'★'.repeat(b.estrelas)} · você tem ${S.bolas[b.id]||0}</small></button>`).join('')+'</div>'
+      :'<p class="balao">Você não tem cápsulas! Compre na loja do Banco para capturar.</p>';
+    if(!tem){falar('Você não tem cápsulas! Compre na loja do Banco.','pt',true);$('#continuar').hidden=false;return}
     $('#desafioB').querySelector('.bolas-op').onclick=e=>{
       const btn=e.target.closest('[data-bola]');if(!btn||btn.disabled)return;
       $('#desafioB').innerHTML='';jogarBola(BOLAS.find(b=>b.id===btn.dataset.bola));
@@ -1548,9 +1568,9 @@ function iniciarBatalha(){
           if(tentativas>=2){
             falar(`Ah não! O ${nomeM(key)} escapou e fugiu!`,'pt');
             depois(900,()=>{mon.hidden=true});
-            $('#desafioB').innerHTML='<p class="balao">Fugiu! Na próxima, tente uma bola mais forte.</p>';
+            $('#desafioB').innerHTML='<p class="balao">Fugiu! Na próxima, tente uma cápsula mais forte.</p>';
             $('#continuar').hidden=false;
-          }else{falar('Ah não! Escapou da bola! Tente de novo.','pt');escolherBola()}
+          }else{falar('Ah não! Escapou da cápsula! Tente de novo.','pt');escolherBola()}
         }
       });
     });
@@ -1559,7 +1579,7 @@ function iniciarBatalha(){
   function vencer(){
     confete();somAcerto();ganhar(r.premio);
     const nova=!S.insignias.includes(r.id);if(nova)S.insignias.push(r.id);salvar();
-    falar(r.id==='rocket'?'A Equipe Rocket está decolando de novo!':`Você venceu ${r.nome}!`,'pt',true);
+    falar(r.id==='rocket'?'A Trupe Trambique saiu correndo!':`Você venceu ${r.nome}!`,'pt',true);
     falar(`Ganhou ${r.premio} moedas${nova?' e uma insígnia nova':''}!`,'pt',true);
     $('#desafioB').innerHTML=`<p class="balao">🏆 Vitória! +${r.premio} moedas${nova?' · 🏅 insígnia nova':''}</p>`;
     mon.classList.add('capturado');$('#continuar').hidden=false;
@@ -1572,7 +1592,7 @@ function iniciarBatalha(){
       const meus=Object.keys(S.colecao);if(meus.length){perdido=pick(meus);perderCopia(perdido)}
     }else if(meu!==PARCEIRO.key){perdido=meu;perderCopia(meu)}
     salvar();atualizarMoedas();
-    const txt=r.id==='rocket'&&perdido?`A Equipe Rocket roubou um ${nomeM(perdido)}!`:perdido?`Você perdeu um ${nomeM(perdido)}.`:'';
+    const txt=r.id==='rocket'&&perdido?`A Trupe Trambique levou um ${nomeM(perdido)}!`:perdido?`Você perdeu um ${nomeM(perdido)}.`:'';
     falar(`Ah não, você perdeu o duelo. ${multa?`Perdeu ${multa} ${multa>1?'moedas':'moeda'}.`:''} ${txt}`,'pt',true);
     falar('Não desista! Capture mais, fique mais forte e volte!','pt',true);
     $('#desafioB').innerHTML=`<p class="balao">Derrota. ${multa?`−${multa} moedas.`:''} ${txt}<br>Treine e volte mais forte!</p>`;
@@ -1624,11 +1644,11 @@ $('#albumGrade').addEventListener('click',e=>{
 });
 
 /* ================= POKÉBOLAS, EQUIPE E EVOLUÇÃO ================= */
-// Pokébola é marca da Nintendo: ok no jogo privado da família (mesma ressalva do Pikachu).
+// Cápsulas de captura: desenho próprio do jogo (cápsula com estrela).
 const BOLAS=[
-  {id:'poke',nome:'Pokébola',preco:3,chance:.6,estrelas:1,cima:'#e83030',marca:null},
-  {id:'grande',nome:'Grande Bola',preco:6,chance:.8,estrelas:2,cima:'#3070e0',marca:'#e83030'},
-  {id:'ultra',nome:'Ultra Bola',preco:10,chance:.95,estrelas:3,cima:'#2a2a2a',marca:'#ffd23a'}
+  {id:'poke',nome:'Cápsula Verde',preco:3,chance:.6,estrelas:1,cima:'#2fb36b',marca:null},
+  {id:'grande',nome:'Cápsula Azul',preco:6,chance:.8,estrelas:2,cima:'#2f8cff',marca:null},
+  {id:'ultra',nome:'Cápsula Estrela',preco:10,chance:.95,estrelas:3,cima:'#7a5cff',marca:'#ffd23a'}
 ];
 const EVOLUI_COM=10;
 const EVO={
@@ -1641,14 +1661,15 @@ const cacheBola={};
 function bolaCv(id){
   if(cacheBola[id])return cacheBola[id];
   const b=BOLAS.find(x=>x.id===id),c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');
-  for(let y=0;y<16;y++)for(let x=0;x<16;x++){
-    const d=Math.hypot(x-7.5,y-7.5);if(d>7.3)continue;
-    let cor=d>6.3?'#2a1f2d':y<7?b.cima:y<9?'#2a1f2d':'#f8f8f8';
-    if(b.marca&&y>=2&&y<=5&&(x===4||x===11))cor=b.marca;
-    const dc=Math.hypot(x-7.5,y-7.5);if(dc<2.6)cor=dc<1.6?'#ffffff':'#2a1f2d';
-    if(y<7&&d<=6.3&&x>=4&&x<=5&&y>=2&&y<=3&&!b.marca)cor='#ffb0b0';
-    g.fillStyle=cor;g.fillRect(x,y,1,1);
-  }
+  const r=(x,y,w,h,cor)=>{g.fillStyle=cor;g.fillRect(x,y,w,h)};
+  // contorno arredondado da cápsula
+  r(5,1,6,1,'#2a1f2d');r(4,2,1,12,'#2a1f2d');r(11,2,1,12,'#2a1f2d');r(5,14,6,1,'#2a1f2d');
+  r(5,2,6,6,b.cima);r(5,8,6,6,'#fff8e8');r(5,7,6,1,'#2a1f2d');
+  r(6,3,1,2,'rgba(255,255,255,.6)');
+  // estrela no meio
+  const e=b.marca||'#ffd23a';r(7,6,2,4,e);r(6,7,4,2,e);r(7,6,2,1,e);
+  if(b.estrelas>=2){r(6,11,1,1,b.cima);r(9,11,1,1,b.cima)}
+  if(b.estrelas>=3){r(7,12,2,1,b.cima)}
   return cacheBola[id]=c;
 }
 const urlBola={};
@@ -1701,7 +1722,7 @@ $('#lojaBolas').addEventListener('click',e=>{
   const b=BOLAS.find(x=>x.id===btn.dataset.comprarBola);
   if(S.carteira<b.preco){tremer(btn);somErro();falar(`A ${b.nome} custa ${b.preco} moedas. Faltam ${b.preco-S.carteira}.`,'pt');return}
   S.carteira-=b.preco;S.bolas[b.id]=(S.bolas[b.id]||0)+1;salvar();desenharCofre();somMoeda();
-  falar(`Comprou uma ${b.nome}! ${b.estrelas===3?'Ela pega quase sempre.':b.estrelas===2?'Ela pega mais que a Pokébola.':'Ela é a mais barata.'}`,'pt');
+  falar(`Comprou uma ${b.nome}! ${b.estrelas===3?'Ela pega quase sempre.':b.estrelas===2?'Ela pega mais que a Verde.':'Ela é a mais barata.'}`,'pt');
 });
 function abrirEquipe(){
   const tot=Object.values(S.colecao).reduce((a,c)=>a+c.qtd,0);
@@ -1731,7 +1752,7 @@ const RIVAIS=[
   {id:'davi',nome:'Davi',em:'🧒',mon:'raposeta',nivel:4,premio:5,fala:'Eu treinei muito!',dificil:true},
   {id:'lia',nome:'Mestra Lia',em:'👩',mon:'zumbizum',nivel:6,premio:6,fala:'Zum zum! Prepare-se!',dificil:true},
   {id:'teo',nome:'Campeão Téo',em:'🧔',mon:'rexao',nivel:8,premio:10,fala:'Só os melhores chegam até aqui!',dificil:true},
-  {id:'rocket',nome:'Equipe Rocket',em:'🦹',mon:'morcegao',nivel:5,premio:8,fala:'Prepare-se para encrenca! Viemos roubar os seus monstrinhos!',dificil:true}
+  {id:'rocket',nome:'Trupe Trambique',em:'🦹',mon:'morcegao',nivel:5,premio:8,fala:'Hehehe! Viemos pegar os seus monstrinhos!',dificil:true}
 ];
 const rivalLiberado=i=>RIVAIS[i].id==='rocket'?S.insignias.includes('bia'):i===0||S.insignias.includes(RIVAIS[i-1].id);
 function abrirArena(){
@@ -2346,11 +2367,11 @@ function abrirMundo(){
   redimMundo();
   repetir=()=>falarMundo('Ande com as setas. Na grama alta aparecem monstrinhos! Entre nas portas para jogar.');
   if(!S.mundoVisto){S.mundoVisto=true;salvar();falarMundo(`Oi, treinador ${S.nome||''}! Eu sou a Coruja. Ande com as setas. Na grama alta aparecem monstrinhos. Entre nas portas das casas para jogar!`,apresentarParceiro)}
-  else if(!S.parceiroVisto)apresentarParceiro();
+  else if(S.parceiroVisto!==PARCEIRO.key)apresentarParceiro();
   if(!rafMundo){ultMundo=performance.now();rafMundo=requestAnimationFrame(quadroMundo)}
 }
 function apresentarParceiro(){
-  S.parceiroVisto=true;salvar();
+  S.parceiroVisto=PARCEIRO.key;salvar();
   aparecer(spr(PARCEIRO.key),`Este é o ${PARCEIRO.nome}, o seu parceiro! Ele vai andar com você e lutar junto nas batalhas.`,()=>falar(PARCEIRO.grito,'pt'));
 }
 function falarMundo(txt,depoisFn){
