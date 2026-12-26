@@ -25,7 +25,7 @@ Personagens são originais (inspirados em monstrinhos de bolso e herói de teia)
 Gamepad API do navegador (Bluetooth ou USB, mapeamento "standard" Xbox/PlayStation). Mapa: direcional/analógico anda, A fala/entra, B fecha. Pular e pegar: A pula. O navegador só enxerga o controle depois de apertar um botão com a página aberta. Se dentro do Claude não reconhecer, abrir este `index.html` direto no Chrome/Edge.
 
 ## Parceiro e nomes do elenco
-- **Parceiro = Pikachu** (pedido do Arlison, 16/out/2026): segue o treinador no mapa, luta junto na batalha (choque do trovão). É personagem da Nintendo — ok porque o jogo é privado da família. **Se um dia for distribuído ou vendido, trocar** a constante `PARCEIRO` (e `SPRITES.pikachu`) por um parceiro próprio; é o único ponto do código.
+- **Parceiro = Zapito** (personagem original, 26/dez/2026 — substituiu o parceiro anterior para o jogo não reproduzir personagens de terceiros): segue o treinador no mapa e luta junto na batalha (raio azul). Definido em `PARCEIRO` + `SPRITES.zapito`. Quem já tinha visto o parceiro anterior vê a apresentação do Zapito uma vez (`S.parceiroVisto` guarda a chave do parceiro).
 - **Nomes em 3 idiomas** (`NOMES`): montados com palavras reais pra ensinar junto — Brasito/Firo/Fueguito (fire/fuego), Folhapulo/Leafhop/Hojasalto, etc., mais o bicho nos 3 idiomas. Aparecem e são falados na captura e no álbum; na batalha o nome segue a bandeira escolhida.
 
 ## Prêmios reais
@@ -34,11 +34,14 @@ Gamepad API do navegador (Bluetooth ou USB, mapeamento "standard" Xbox/PlayStati
 ## Voz
 `falar()` usa uma **fila e nunca corta uma fala no meio** (17/out/2026 — no notebook do Arlison as falas ainda se atropelavam): `falar(t)` descarta só o que estava *esperando* e entra; a frase que está tocando termina antes. `falar(t,i,true)` entra no fim (continuação do fluxo). O texto é quebrado em frases curtas (`frasesDe`), então a espera é pequena. `calar()` só esvazia a fila (troca de tela); `calarJa()` corta na hora (só ao desligar o som). A voz é escolhida por nota (`notaVoz`): "Natural/Neural/Online" (Edge) > "Google" (Chrome) > vozes antigas do Windows; rate 0,95 e pitch 1. Os pais podem fixar e testar a voz de cada idioma na Área dos pais (`S.vozes`). No Windows, o **Edge** tem as vozes mais naturais.
 
-## Pokébolas, Equipe, evolução e Arena (17/out/2026)
-- **Captura com bola**: vencer o monstrinho dá 2 moedas; capturar exige jogar uma bola (`BOLAS`: Pokébola 3 moedas/60%, Grande Bola 6/80%, Ultra Bola 10/95%, vendidas no Banco, pagas com a carteira). Duas bolas escapadas = ele foge. Começa com 5 Pokébolas. "Pokébola" é marca da Nintendo — mesma ressalva do Pikachu.
-- **Coleção** (`S.colecao[key] = {qtd, evoluido}`): cada igual capturado = +1 nível; com `EVOLUI_COM` (10) evolui para sempre (`EVO`: nome novo nos 3 idiomas, sprite com outra cor + coroa via `sprCvEvo`; evoluído ganha +5 de nível). Tela **Minha Equipe** (prédio EQUIPE no mapa). Pikachu sobe 1 nível a cada 3 capturas (máx. 20) e nunca é perdido.
-- **Arena** (`RIVAIS`: Lucas, Bia, Davi, Mestra Lia, Campeão Téo + Equipe Rocket, que aparece depois da Bia): cada um libera o próximo. Duelo: acerto = ataque dele (dano `1 + nível/4`, corações `3 + nível/3`), erro = ataque do rival. Vitória = moedas + insígnia (`S.insignias`). Derrota = −2 moedas e 1 cópia do monstrinho que lutou; a Equipe Rocket rouba 1 cópia aleatória.
+## Cápsulas, Equipe, evolução e Arena (17/out/2026)
+- **Captura com cápsula**: vencer o monstrinho dá 2 moedas; capturar exige jogar uma cápsula (`BOLAS`: Cápsula Verde 3 moedas/60%, Azul 6/80%, Estrela 10/95%, vendidas no Banco, pagas com a carteira; desenho próprio em `bolaCv`). Duas escapadas = ele foge. Começa com 5 Cápsulas Verdes. Os ids internos (`poke`/`grande`/`ultra`) não mudaram, então o que já foi comprado continua valendo.
+- **Coleção** (`S.colecao[key] = {qtd, evoluido}`): cada igual capturado = +1 nível; com `EVOLUI_COM` (10) evolui para sempre (`EVO`: nome novo nos 3 idiomas, sprite com outra cor + coroa via `sprCvEvo`; evoluído ganha +5 de nível). Tela **Minha Equipe** (prédio EQUIPE no mapa). O Zapito sobe 1 nível a cada 3 capturas (máx. 20) e nunca é perdido.
+- **Arena** (`RIVAIS`: Lucas, Bia, Davi, Mestra Lia, Campeão Téo + Trupe Trambique, que aparece depois da Bia): cada um libera o próximo. Duelo: acerto = ataque dele (dano `1 + nível/4`, corações `3 + nível/3`), erro = ataque do rival. Vitória = moedas + insígnia (`S.insignias`). Derrota = −2 moedas e 1 cópia do monstrinho que lutou; a Trupe Trambique leva 1 cópia aleatória.
 - **Desafio novo `somar`**: dois grupos de moedas, "quantas moedas você tem agora?" — nos duelos.
 
 ## Celular
 Melhor **deitado** (decisão do Arlison, 17/out/2026). Deitado (`orientation:landscape` + `max-height:520px` + `pointer:coarse`), na plataforma e no mapa o cabeçalho some (`body[data-tela]`), o jogo ocupa a tela e os botões ficam pequenos nos cantos, por cima; o 🏠 do HUD (`.sair-jogo`) sai do jogo. Em pé, os botões da plataforma vão para uma barra própria embaixo do canvas e, uma vez por sessão, aparece "Vire o celular de lado".
+
+## Som no celular (26/dez/2026)
+iPhone/iPad só liberam áudio ligado dentro de um toque e cortam o som de páginas no modo silencioso. `liberarAudio()` roda a cada toque/tecla (captura): pede `navigator.audioSession.type = 'playback'` (toca mesmo no silencioso, iOS 16.4+), retoma o `AudioContext` com um buffer mudo e solta uma fala vazia para destravar a voz. iOS mais antigo continua dependendo da chave de silencioso desligada.
